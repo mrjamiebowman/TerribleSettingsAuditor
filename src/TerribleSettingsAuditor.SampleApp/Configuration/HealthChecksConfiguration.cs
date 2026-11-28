@@ -1,8 +1,8 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using TerribleSettingsAuditor.Abstractions;
-using TerribleSettingsAuditor.SampleApp.Domain.Validation;
+using TerribleSettingsAuditor.SampleApp.Validation;
 
-namespace TerribleSettingsAuditor.SampleApp.Domain.Configuration;
+namespace TerribleSettingsAuditor.SampleApp.Configuration;
 
 [Luggage("Health Checks")]
 public class HealthChecksConfiguration

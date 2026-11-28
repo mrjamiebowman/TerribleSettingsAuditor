@@ -14,7 +14,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\TerribleSettingsAuditor\TerribleSettingsAuditor.csproj" />
-    <ProjectReference Include="..\..\src\TerribleSettingsAuditor.SampleApp.Domain\TerribleSettingsAuditor.SampleApp.Domain.csproj" />
     <ProjectReference Include="..\TerribleSettingsAuditor.SampleApp.ServiceDefaults\TerribleSettingsAuditor.SampleApp.ServiceDefaults.csproj" />
   </ItemGroup>
 

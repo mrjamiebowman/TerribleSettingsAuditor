@@ -1,7 +1,7 @@
 using System.Collections;
 using System.ComponentModel.DataAnnotations;
 
-namespace TerribleSettingsAuditor.SampleApp.Domain.Validation;
+namespace TerribleSettingsAuditor.SampleApp.Validation;
 
 /// <summary>
 ///  Validates that every item in a collection of strings is an absolute http/https URL.

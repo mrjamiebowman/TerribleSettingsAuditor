@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using TerribleSettingsAuditor.Abstractions;
 
-namespace TerribleSettingsAuditor.SampleApp.Domain.Configuration;
+namespace TerribleSettingsAuditor.SampleApp.Configuration;
 
 [Luggage("Application settings", Pinned = true, Order = 1)]
 public class ApplicationOptions

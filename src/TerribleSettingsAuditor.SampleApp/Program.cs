@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Scalar.AspNetCore;
 using TerribleSettingsAuditor;
-using TerribleSettingsAuditor.SampleApp.Domain.Configuration;
+using TerribleSettingsAuditor.SampleApp.Configuration;
 using TerribleSettingsAuditor.SampleApp.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);

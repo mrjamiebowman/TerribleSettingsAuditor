@@ -1,7 +1,7 @@
 ﻿using TerribleSettingsAuditor.Abstractions;
-using TerribleSettingsAuditor.SampleApp.Domain.Configuration;
+using TerribleSettingsAuditor.SampleApp.Configuration;
 
-namespace TerribleSettingsAuditor.SampleApp.Domain;
+namespace TerribleSettingsAuditor.SampleApp;
 
 [LuggageCart("appsettings")]
 public class ConfigurationSchema

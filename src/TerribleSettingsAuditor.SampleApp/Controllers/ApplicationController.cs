@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
-using TerribleSettingsAuditor.SampleApp.Domain.Configuration;
+using TerribleSettingsAuditor.SampleApp.Configuration;
 
 namespace TerribleSettingsAuditor.SampleApp.Controllers;
 

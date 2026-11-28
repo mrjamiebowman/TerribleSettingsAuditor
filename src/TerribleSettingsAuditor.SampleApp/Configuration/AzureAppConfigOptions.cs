@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using TerribleSettingsAuditor.Abstractions;
 
-namespace TerribleSettingsAuditor.SampleApp.Domain.Configuration;
+namespace TerribleSettingsAuditor.SampleApp.Configuration;
 
 [Luggage("Azure App Config", Order = 1, Pinned = true)]
 public class AzureAppConfigOptions

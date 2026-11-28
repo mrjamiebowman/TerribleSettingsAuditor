@@ -4,7 +4,6 @@
     <Project Path="src/TerribleSettingsAuditor.SampleApp/TerribleSettingsAuditor.SampleApp.csproj" />
   </Folder>
   <Folder Name="/apps/libraries/">
-    <Project Path="src/TerribleSettingsAuditor.SampleApp.Domain/TerribleSettingsAuditor.SampleApp.Domain.csproj" />
     <Project Path="src/TerribleSettingsAuditor.SampleApp.ServiceDefaults/TerribleSettingsAuditor.SampleApp.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/aspire/">

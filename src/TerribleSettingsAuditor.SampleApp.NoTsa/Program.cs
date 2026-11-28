@@ -1,4 +1,4 @@
-using TerribleSettingsAuditor.SampleApp.Domain.Configuration;
+using TerribleSettingsAuditor.SampleApp.NoTsa.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 
