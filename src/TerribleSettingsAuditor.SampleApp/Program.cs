@@ -67,6 +67,9 @@ builder.Services.Configure<ApplicationOptions>(builder.Configuration.GetSection(
 // configuration (snapshot)
 builder.Services.Configure<BadConfiguration>(builder.Configuration.GetSection(BadConfiguration.Position));
 
+// configuration (ioptions)
+builder.Services.Configure<HealthChecksConfiguration>(builder.Configuration.GetSection(HealthChecksConfiguration.Position));
+
 /****************************************/
 /*            health checks             */
 /****************************************/
