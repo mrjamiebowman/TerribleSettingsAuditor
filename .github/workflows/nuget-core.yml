@@ -36,14 +36,15 @@ jobs:
       - name: Restore
         run: dotnet restore $PROJECT_PATH
 
+      - name: Set CI version
+        run: echo "PACKAGE_VERSION=1.0.${GITHUB_RUN_NUMBER}" >> $GITHUB_ENV
+
       - name: Build
-        run: dotnet build $PROJECT_PATH --configuration Release --no-restore
+        # -p:Version stamps the assembly so "reportVersion" in tsa --json matches the package version
+        run: dotnet build $PROJECT_PATH --configuration Release --no-restore -p:Version=$PACKAGE_VERSION
 
       - name: Test
         run: dotnet test --configuration Release --no-build
-
-      - name: Set CI version
-        run: echo "PACKAGE_VERSION=1.0.${GITHUB_RUN_NUMBER}" >> $GITHUB_ENV
 
       - name: Pack
         run: dotnet pack $PROJECT_PATH --configuration Release --no-build --output ./artifacts -p:PackageVersion=$PACKAGE_VERSION

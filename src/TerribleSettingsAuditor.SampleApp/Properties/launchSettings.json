@@ -1,45 +1,62 @@
-﻿{
-  "$schema": "https://json.schemastore.org/launchsettings.json",
+{
   "profiles": {
     "http": {
       "commandName": "Project",
-      "dotnetRunMessages": true,
       "launchBrowser": true,
-      "applicationUrl": "http://localhost:5048",
       "launchUrl": "scalar",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
-      }
+      },
+      "dotnetRunMessages": true,
+      "applicationUrl": "http://localhost:5048"
     },
     "https": {
       "commandName": "Project",
-      "dotnetRunMessages": true,
       "launchBrowser": true,
-      "applicationUrl": "https://localhost:7291;http://localhost:5048",
       "launchUrl": "scalar",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
-      }
+      },
+      "dotnetRunMessages": true,
+      "applicationUrl": "https://localhost:7291;http://localhost:5048"
     },
     "tsa --screen": {
       "commandName": "Project",
-      "dotnetRunMessages": true,
-      "launchBrowser": false,
-      "applicationUrl": "https://localhost:7291;http://localhost:5048",
+      "commandLineArgs": "tsa --screen",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
-      "commandLineArgs": "tsa --screen"
+      "dotnetRunMessages": true,
+      "applicationUrl": "https://localhost:7291;http://localhost:5048"
+    },
+    "tsa --screen --json": {
+      "commandName": "Project",
+      "commandLineArgs": "tsa --screen --json",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "dotnetRunMessages": true,
+      "applicationUrl": "https://localhost:7291;http://localhost:5048"
+    },
+    "WSL": {
+      "commandName": "WSL2",
+      "launchBrowser": true,
+      "launchUrl": "https://localhost:7291/scalar",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "https://localhost:7291;http://localhost:5048"
+      },
+      "distributionName": ""
     },
     "tsa --screen --quiet": {
       "commandName": "Project",
-      "dotnetRunMessages": true,
-      "launchBrowser": false,
-      "applicationUrl": "https://localhost:7291;http://localhost:5048",
+      "commandLineArgs": "tsa --screen --quiet",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
-      "commandLineArgs": "tsa --screen --quiet"
+      "dotnetRunMessages": true,
+      "applicationUrl": "https://localhost:7291;http://localhost:5048"
     }
-  }
+  },
+  "$schema": "https://json.schemastore.org/launchsettings.json"
 }

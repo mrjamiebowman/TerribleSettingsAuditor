@@ -20,6 +20,13 @@ public interface ITsaCliService
 
     void ShowReport(ScreeningReport screeningReport, ScreeningOptions? screeningOptions);
 
+    void ShowJsonReport(ScreeningReport screeningReport);
+
+    /// <summary>
+    ///  Writes the JSON report to a file and returns its full path.
+    /// </summary>
+    string WriteJsonReport(ScreeningReport screeningReport, string path);
+
     //void WriteError(string message);
 
     //void WriteGreen(string message);

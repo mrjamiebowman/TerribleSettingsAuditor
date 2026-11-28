@@ -1,4 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using TerribleSettingsAuditor.Configuration;
 using TerribleSettingsAuditor.Helpers;
 using TerribleSettingsAuditor.Interfaces;
@@ -85,6 +87,101 @@ public class TsaCliService : ITsaCliService
         }
     }
 
+    private static readonly JsonSerializerOptions JsonReportOptions = new()
+    {
+        WriteIndented = true,
+        IncludeFields = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+
+        // keep connection strings / urls readable (no & etc). output is stdout, not html.
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
+    /// <summary>
+    ///  Writes the screening report to stdout as JSON (tsa --screen --json). Same ordering as the console report.
+    /// </summary>
+    public void ShowJsonReport(ScreeningReport screeningReport)
+    {
+        Console.WriteLine(ToJson(screeningReport));
+    }
+
+    /// <summary>
+    ///  Writes the JSON report to <paramref name="path"/> and returns the full path.
+    ///  Relative paths resolve against the current directory. Both / and \ work as separators on Windows and Linux.
+    ///  Missing directories are created.
+    /// </summary>
+    public string WriteJsonReport(ScreeningReport screeningReport, string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new ArgumentException("A file path is required.", nameof(path));
+        }
+
+        // normalize separators so "reports\tsa.json" also works on Linux
+        string normalized = path.Trim()
+            .Replace('\\', Path.DirectorySeparatorChar)
+            .Replace('/', Path.DirectorySeparatorChar);
+
+        string fullPath = Path.GetFullPath(normalized);
+
+        string? directory = Path.GetDirectoryName(fullPath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        // utf-8 without BOM
+        File.WriteAllText(fullPath, ToJson(screeningReport), new System.Text.UTF8Encoding(false));
+
+        return fullPath;
+    }
+
+    private static string ToJson(ScreeningReport screeningReport)
+    {
+        var report = new ScreeningReport()
+        {
+            ReportName = screeningReport.ReportName,
+            ReportVersion = screeningReport.ReportVersion,
+            Pass = screeningReport.Pass,
+            Configuration = screeningReport.Configuration
+                .OrderByDescending(x => x.Pinned)
+                .ThenBy(x => x.Order ?? int.MaxValue)
+                // "order" is the position in the report, starting at 1
+                .Select((c, i) => new ConfigurationReport()
+                {
+                    Passed = c.Passed,
+                    Pinned = c.Pinned,
+                    Order = i + 1,
+                    Name = c.Name,
+                    Namespace = c.Namespace,
+                    Message = c.Message,
+                    Properties = c.Properties
+                        .OrderBy(p => p.Name)
+                        .Select((p, j) => new ConfigurationPropertyReport()
+                        {
+                            BaggageItem = p.BaggageItem,
+                            Name = p.Name,
+                            Description = p.Description,
+                            Pass = p.Pass,
+                            Message = p.Message,
+                            Required = p.Required,
+                            Order = j + 1,
+                            Secret = p.Secret,
+                            Expose = p.Expose,
+                            ExposeValue = p.ExposeValue,
+                            DefaultValue = p.DefaultValue,
+                            UsingDefault = p.UsingDefault,
+                            Reason = p.Reason
+                        })
+                        .ToList()
+                })
+                .ToList()
+        };
+
+        return JsonSerializer.Serialize(report, JsonReportOptions);
+    }
+
     public static void ShowLogo()
     {
         CLI.WriteLineGreen(@"");
@@ -122,6 +219,7 @@ public class TsaCliService : ITsaCliService
         Console.WriteLine("👮 Terrible Settings Auditor (TSA)");
         Console.WriteLine("tsa --help                Show help info");
         Console.WriteLine("tsa --screen              Ensures all configuration and settings are present.");
+        Console.WriteLine("tsa --screen --json [file] Writes the screening report as JSON (default: tsa-report.json, \"-\" for stdout).");
         //Console.WriteLine("tsa --generate          Creates a scaffolded tsa.json configuration file for TSA settings.");
         Console.WriteLine("tsa --joke                On the house — courtesy of your flight.");
     }

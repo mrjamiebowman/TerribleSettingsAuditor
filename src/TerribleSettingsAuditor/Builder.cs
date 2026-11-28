@@ -109,6 +109,58 @@ public static class Builder
         }
     }
 
+    /// <summary>
+    ///  True if any of the given flags appear in the arguments (case-insensitive).
+    /// </summary>
+    private static bool HasArg(string[] args, params string[] flags) =>
+        args.Any(arg => flags.Any(flag => arg.Equals(flag, StringComparison.OrdinalIgnoreCase)));
+
+    public const string DefaultJsonReportFile = "tsa-report.json";
+
+    /// <summary>
+    ///  Finds --json and its optional file name: "--json", "--json report.json" or "--json=report.json".
+    ///  The next argument is only treated as the file name if it isn't another flag.
+    ///  jsonPath is null when the report should go to stdout ("--json -").
+    /// </summary>
+    private static bool TryGetJsonPath(string[] args, out string? jsonPath)
+    {
+        jsonPath = null;
+
+        for (int i = 0; i < args.Length; i++)
+        {
+            string arg = args[i];
+
+            if (arg.StartsWith("--json=", StringComparison.OrdinalIgnoreCase))
+            {
+                string value = arg.Substring("--json=".Length);
+                jsonPath = value == "-" ? null : (string.IsNullOrWhiteSpace(value) ? DefaultJsonReportFile : value);
+                return true;
+            }
+
+            if (arg.Equals("--json", StringComparison.OrdinalIgnoreCase))
+            {
+                string? next = i + 1 < args.Length ? args[i + 1] : null;
+
+                if (next == "-")
+                {
+                    jsonPath = null;
+                }
+                else if (!string.IsNullOrWhiteSpace(next) && !next!.StartsWith("-"))
+                {
+                    jsonPath = next;
+                }
+                else
+                {
+                    jsonPath = DefaultJsonReportFile;
+                }
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static async Task ProcessCliCommandsAsync(IApplicationBuilder app, string[]? args = null, CancellationToken cancellationToken = default)
     {
         if (
@@ -126,53 +178,54 @@ public static class Builder
         /*                params                */
         /****************************************/
 
-        // vars
-        bool optionNoJoke = args
-            .Skip(1)
-            .Any(x => x.Equals("--no-joke", StringComparison.OrdinalIgnoreCase)
-                   || x.Equals("--nojoke", StringComparison.OrdinalIgnoreCase));
+        // tsa flags must come after "tsa", but can be in any order (i.e., "tsa --json --screen" == "tsa --screen --json")
+        string[] tsaArgs = args!.SkipWhile(x => x != "tsa").Skip(1).ToArray();
 
-        bool optionQuiet = args
-            .Skip(1)
-            .Any(x => x.Equals("--quiet", StringComparison.OrdinalIgnoreCase));
+        bool optionNoJoke = HasArg(tsaArgs, "--no-joke", "--nojoke");
 
-        bool optionNoAbort = args
-            .Skip(1)
-            .Any(x => x.Equals("--no-abort", StringComparison.OrdinalIgnoreCase)
-                   || x.Equals("--noabort", StringComparison.OrdinalIgnoreCase));
+        bool optionQuiet = HasArg(tsaArgs, "--quiet");
+
+        bool optionNoAbort = HasArg(tsaArgs, "--no-abort", "--noabort");
+
+        // --json [file]  -> file defaults to tsa-report.json; "--json -" writes to stdout
+        bool optionJson = TryGetJsonPath(tsaArgs, out string? jsonPath);
 
         ScreeningOptions screeningOptions = new ScreeningOptions();
         screeningOptions.NoJoke = optionNoJoke;
         screeningOptions.Quiet = optionQuiet;
         screeningOptions.NoAbort = optionNoAbort;
+        screeningOptions.Json = optionJson;
+        screeningOptions.JsonPath = jsonPath;
 
         /****************************************/
         /*             general cli              */
         /****************************************/
 
-        // --quiet
-        if (screeningOptions.Quiet == false)
+        // --quiet / --json - (json on stdout must be the only thing written to stdout)
+        bool jsonToStdout = screeningOptions.Json && screeningOptions.JsonPath == null;
+
+        if (screeningOptions.Quiet == false && jsonToStdout == false)
         {
             // banner
             TsaCliService.ShowBanner();
         }
 
         // help
-        if (args[0] == "tsa" && (args[1] == "--help" || args[1] == "-h"))
+        if (HasArg(tsaArgs, "--help", "-h"))
         {
             TsaCliService.ShowHelp();
             Environment.Exit(0);
         }
 
         // tsa: generate config
-        if (args[0] == "tsa" && (args[1] == "--generate-config" || args[1] == "-gc"))
+        if (HasArg(tsaArgs, "--generate-config", "-gc"))
         {
             CLI.WriteLinLineYellow("Generating TSA Config...");
             Environment.Exit(0);
         }
 
         // tsa: joke
-        if (args[0] == "tsa" && (args[1] == "--joke" || args[1] == "-j"))
+        if (HasArg(tsaArgs, "--joke", "-j"))
         {
             TsaCliService.GenerateJoke();
             Environment.Exit(0);
@@ -183,7 +236,7 @@ public static class Builder
         /****************************************/
 
         // tsa: screen
-        if (args[0] == "tsa" && (args[1] == "--screen" || args[1] == "-s"))
+        if (HasArg(tsaArgs, "--screen", "-s"))
         {
             screeningOptions.Assemblies = AppDomain.CurrentDomain.GetAssemblies();
 
@@ -191,7 +244,27 @@ public static class Builder
             var screeningReport = await tsa.ScreenAsync(app.ApplicationServices, screeningOptions, cancellationToken);
 
             // render report
-            tsaCli.ShowReport(screeningReport, screeningOptions);
+            if (jsonToStdout)
+            {
+                tsaCli.ShowJsonReport(screeningReport);
+            }
+            else if (screeningOptions.Json)
+            {
+                try
+                {
+                    string fullPath = tsaCli.WriteJsonReport(screeningReport, screeningOptions.JsonPath!);
+                    CLI.WriteLineGreen($" 📄 TSA report written to {fullPath}");
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
+                {
+                    CLI.WriteLineError($"TSA: unable to write report to '{screeningOptions.JsonPath}': {ex.Message}");
+                    Environment.Exit(1);
+                }
+            }
+            else
+            {
+                tsaCli.ShowReport(screeningReport, screeningOptions);
+            }
 
             if (screeningOptions.NoAbort)
             {

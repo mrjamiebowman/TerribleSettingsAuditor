@@ -1,9 +1,20 @@
-﻿namespace TerribleSettingsAuditor.Models;
+﻿using System.Text.Json.Serialization;
+
+namespace TerribleSettingsAuditor.Models;
 
 #nullable enable
 
 public class ScreeningReport
 {
+    [JsonPropertyOrder(-2)]
+    public string ReportName { get; set; } = "TerribleSettingsAuditor";
+
+    /// <summary>
+    ///  Version of the TSA library that produced this report.
+    /// </summary>
+    [JsonPropertyOrder(-1)]
+    public string ReportVersion { get; set; } = TsaVersion.Current;
+
     public bool Pass { get; set; }
 
     public List<ConfigurationReport> Configuration = new();
@@ -21,6 +32,7 @@ public class ConfigurationReport
 
     public string? Namespace { get; set; }
 
+    [JsonIgnore]
     public Type? ConfigurationType { get; set; }
 
     public string? Message { get; set; }
