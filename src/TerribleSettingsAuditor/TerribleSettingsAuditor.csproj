@@ -1,6 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net10.0;net11.0</TargetFrameworks>
+    <TargetFrameworks>net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
 	<ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 	<LangVersion>Latest</LangVersion>
@@ -25,7 +25,7 @@
 
   <!--
     ASP.NET Core shared framework. Supplies Microsoft.Extensions.* (Options, Configuration, DI, Hosting, Logging)
-    and Microsoft.AspNetCore.* at the version matching each target: net8.0 -> 8.x, net10.0 -> 10.x, net11.0 -> 11.x.
+    and Microsoft.AspNetCore.* at the version matching each target: net8.0 -> 8.x, net9.0 -> 9.x, net10.0 -> 10.x, net11.0 -> 11.x.
   -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
