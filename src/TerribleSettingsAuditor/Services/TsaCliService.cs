@@ -69,6 +69,12 @@ public class TsaCliService : ITsaCliService
                     reportItem.Expose = prop.ExposeValue;
                 }
 
+                // no value configured: show the default instead
+                if (prop.UsingDefault)
+                {
+                    reportItem.Expose = $"{prop.DefaultValue} (default)";
+                }
+
                 reportItems.Add(reportItem);
             }
 

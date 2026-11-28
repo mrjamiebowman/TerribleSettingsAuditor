@@ -17,6 +17,12 @@ public class ApplicationOptions
     [LuggageItem("Application Title", Expose = ExposeMethod.Full)]
     public string? Title { get; set; }
 
-    [LuggageItem("DoesntNeedToBeSet", Expose = ExposeMethod.Full)]
-    public bool? DoesntNeedToBeSet { get; set; }
+    /// <summary>
+    ///  DoesntNeedToBeSet - non-nullable should default to 'False'
+    /// </summary>
+    [LuggageItem("Doesn't need to be set.", Expose = ExposeMethod.Full)]
+    public bool DoesntNeedToBeSet { get; set; }
+
+    [LuggageItem("Default Value", Expose = ExposeMethod.Full)]
+    public bool? DefaultValue { get; set; } = true;
 }

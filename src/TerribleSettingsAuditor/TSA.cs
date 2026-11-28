@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
+using System.Collections;
 using System.Reflection;
 using TerribleSettingsAuditor.Abstractions;
 using TerribleSettingsAuditor.Configuration;
@@ -80,6 +81,9 @@ public class TSA : ITSA
             /*                   validation                   */
             /**************************************************/
 
+            // a fresh instance gives us the property initializer defaults (null if there's no parameterless ctor)
+            object? defaultInstance = CreateDefaultInstance(configType);
+
             if (properties != null && properties.Any())
             {
                 foreach (var prop in properties)
@@ -137,7 +141,7 @@ public class TSA : ITSA
                     {
                         // expose: full
                         object? rawValue = prop.GetValue(config);
-                        exposeValue = MaskingHelper.Truncate(rawValue?.ToString() ?? "", _tsaConfiguration.MaxFullValueLength);
+                        exposeValue = MaskingHelper.Truncate(FormatValue(rawValue), _tsaConfiguration.MaxFullValueLength);
                         expose = true;
                     }
                     else if (baggageAttr?.Expose == ExposeMethod.Padded) 
@@ -161,6 +165,13 @@ public class TSA : ITSA
                         expose = true;
                     }
 
+                    // default value from the property initializer (never for secrets).
+                    // the options binder leaves a property at its initializer value when the key is missing,
+                    // so "unset" shows up either as empty or as equal to the default.
+                    string? defaultValue = isSecret ? null : GetInitializerValue(prop, defaultInstance);
+                    string currentValue = FormatValue(prop.GetValue(config));
+                    bool usingDefault = defaultValue != null && (string.IsNullOrWhiteSpace(currentValue) || currentValue == defaultValue);
+
                     // baggage item
                     var baggageItem = new ConfigurationPropertyReport()
                     {
@@ -172,7 +183,9 @@ public class TSA : ITSA
                         Required = required,
                         Secret = isSecret,
                         Expose = expose,
-                        ExposeValue = exposeValue
+                        ExposeValue = exposeValue,
+                        DefaultValue = defaultValue,
+                        UsingDefault = usingDefault
                     };
 
                     // baggage item
@@ -194,6 +207,64 @@ public class TSA : ITSA
 
         return screeningReport;
     }
+
+    private static object? CreateDefaultInstance(Type? type)
+    {
+        if (type == null || type.IsAbstract || type.GetConstructor(Type.EmptyTypes) == null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return Activator.CreateInstance(type);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///  The property's initializer value (e.g. <c>= true</c>), read from a fresh instance. Null when there isn't one.
+    /// </summary>
+    private static string? GetInitializerValue(PropertyInfo prop, object? defaultInstance)
+    {
+        if (defaultInstance != null && prop.GetIndexParameters().Length == 0)
+        {
+            try
+            {
+                var initializerValue = prop.GetValue(defaultInstance);
+                if (HasValue(initializerValue))
+                {
+                    return FormatValue(initializerValue);
+                }
+            }
+            catch
+            {
+                // ignore getters that throw on an unbound instance
+            }
+        }
+
+        return null;
+    }
+
+    private static bool HasValue(object? value) => value switch
+    {
+        null => false,
+        string s => !string.IsNullOrWhiteSpace(s),
+        IEnumerable e => e.Cast<object?>().Any(),
+        _ => true
+    };
+
+    private static string FormatValue(object? value) => value switch
+    {
+        null => string.Empty,
+        string s => s,
+        IDictionary d => string.Join(", ", d.Keys.Cast<object?>().Select(k => $"{k}={d[k!]}")),
+        IEnumerable e => string.Join(", ", e.Cast<object?>().Select(i => i?.ToString() ?? "")),
+        _ => value.ToString() ?? string.Empty
+    };
 
     public async Task<ScreeningReport> ValidateAsync(IServiceProvider serviceProvider, ScreeningOptions? screeningOptions, CancellationToken cancellationToken = default)
     {
