@@ -70,6 +70,9 @@ builder.Services.Configure<BadConfiguration>(builder.Configuration.GetSection(Ba
 // configuration (ioptions)
 builder.Services.Configure<HealthChecksConfiguration>(builder.Configuration.GetSection(HealthChecksConfiguration.Position));
 
+// configuration (ioptions, with a sub-class)
+builder.Services.Configure<EmailConfiguration>(builder.Configuration.GetSection(EmailConfiguration.Position));
+
 /****************************************/
 /*            health checks             */
 /****************************************/

@@ -74,123 +74,17 @@ public class TSA : ITSA
             // luggage
             var carryOnAttr = configType.GetCustomAttribute<LuggageAttribute>();
 
-            // properties
-            var properties = configType?.GetProperties(BindingFlags.Public | BindingFlags.Instance);
+            // a fresh instance gives us the property initializer defaults (null if there's no parameterless ctor)
+            object? defaultInstance = CreateDefaultInstance(configType);
 
             /**************************************************/
             /*                   validation                   */
             /**************************************************/
 
-            // a fresh instance gives us the property initializer defaults (null if there's no parameterless ctor)
-            object? defaultInstance = CreateDefaultInstance(configType);
-
-            if (properties != null && properties.Any())
+            if (configType != null && !AuditProperties(config!, configType, defaultInstance, prefix: "", luggage.Properties, depth: 0))
             {
-                foreach (var prop in properties)
-                {
-                    /**************************************************/
-                    /*          baggage item (property check)         */
-                    /**************************************************/
-
-                    var baggageAttr = prop.GetCustomAttribute<LuggageItemAttribute>();
-                    var baggageAttrConnectionString = prop.GetCustomAttribute<LuggageItemConnectionStringAttribute>();
-
-                    /**************************************************/
-                    /*                  validation                    */
-                    /**************************************************/
-
-                    // validate
-                    var result = PropertyValidator.ValidateProperty(config, prop.Name);
-
-                    bool passed = false;
-
-                    if (!result.Any())
-                    {
-                        passed = true;
-                    }
-                    else
-                    {
-                        pass = false;
-                        configPass = false;
-                    }
-
-                    // message
-                    string message = string.Join(", ",
-                        result
-                            .Select(r => r.ErrorMessage)
-                            .Where(m => !string.IsNullOrWhiteSpace(m)));
-
-                    // required
-                    var required = PropertyValidator.IsRequired(prop) ? true : false;
-
-                    // secret
-                    bool isSecret = baggageAttr?.Secret ?? false;
-
-                    // expose value
-                    bool expose = false;
-                    string exposeValue = "";
-
-                    // warning
-                    if (isSecret == true && baggageAttr?.Expose == ExposeMethod.Full)
-                    {
-                        _logger.LogWarning("Property {PropertyName} in {ClassName} is marked as Secret but has an Expose method set to {ExposeMethod}. Secrets should not be exposed. Please review the configuration.", prop.Name, configType.Name, baggageAttr.Expose);
-                    }
-
-                    // we don't allow secrets to be fully exposed. This is a safety measure to prevent accidental exposure of sensitive information.
-                    if (isSecret == false && baggageAttr?.Expose == ExposeMethod.Full)
-                    {
-                        // expose: full
-                        object? rawValue = prop.GetValue(config);
-                        exposeValue = MaskingHelper.Truncate(FormatValue(rawValue), _tsaConfiguration.MaxFullValueLength);
-                        expose = true;
-                    }
-                    else if (baggageAttr?.Expose == ExposeMethod.Padded) 
-                    {
-                        // expose: padded
-                        int? left = baggageAttr.ShowLeft;
-                        int? right = baggageAttr.ShowRight;
-
-                        object? rawValue = prop.GetValue(config);
-                        string? val = rawValue?.ToString();
-
-                        if (isSecret == true) 
-                        {
-                            // limit "****" in padding.
-                            exposeValue = MaskingHelper.MaskMiddleWithLimits(val, left, right, '*', _tsaConfiguration.MaxMaskedValueLength);
-                        } else
-                        {
-                            exposeValue = MaskingHelper.MaskMiddle(val, left, right, '*', _tsaConfiguration.MaxMaskedValueLength);
-                        }
-                        
-                        expose = true;
-                    }
-
-                    // default value from the property initializer (never for secrets).
-                    // the options binder leaves a property at its initializer value when the key is missing,
-                    // so "unset" shows up either as empty or as equal to the default.
-                    string? defaultValue = isSecret ? null : GetInitializerValue(prop, defaultInstance);
-                    string currentValue = FormatValue(prop.GetValue(config));
-                    bool usingDefault = defaultValue != null && (string.IsNullOrWhiteSpace(currentValue) || currentValue == defaultValue);
-
-                    // baggage item
-                    var baggageItem = new ConfigurationPropertyReport()
-                    {
-                        BaggageItem = baggageAttr != null ? true : false,
-                        Name = prop.Name,
-                        Description = baggageAttr?.Description ?? String.Empty,
-                        Pass = passed,
-                        Message = message,
-                        Required = required,
-                        Secret = isSecret,
-                        Expose = expose,
-                        ExposeValue = exposeValue,
-                        DefaultValue = defaultValue,
-                        UsingDefault = usingDefault
-                    };
-
-                    // baggage item
-                    luggage.Properties.Add(baggageItem);
-                }
+                pass = false;
+                configPass = false;
             }
 
             // map
@@ -206,6 +100,196 @@ public class TSA : ITSA
         screeningReport.Pass = pass;
 
         return screeningReport;
+    }
+
+    /// <summary>
+    ///  Audits every public property on <paramref name="instance"/> and adds a row per setting.
+    ///  Sub-class properties (nested sections, e.g. Email:Smtp) don't get a row of their own;
+    ///  their properties are audited instead, named with a "Parent:Child" prefix.
+    /// </summary>
+    /// <returns>True if every property passed.</returns>
+    private bool AuditProperties(object instance, Type type, object? defaultInstance, string prefix, List<ConfigurationPropertyReport> properties, int depth)
+    {
+        bool allPassed = true;
+
+        foreach (var prop in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            if (!prop.CanRead || prop.GetIndexParameters().Length > 0)
+            {
+                continue;
+            }
+
+            string name = prefix + prop.Name;
+
+            /**************************************************/
+            /*            sub-class (nested section)          */
+            /**************************************************/
+
+            if (IsSubClass(prop.PropertyType))
+            {
+                object? child = prop.GetValue(instance);
+
+                if (child != null && depth < MaxNestingDepth)
+                {
+                    object? childDefault = defaultInstance == null ? null : SafeGetValue(prop, defaultInstance);
+                    childDefault ??= CreateDefaultInstance(child.GetType());
+
+                    if (!AuditProperties(child, child.GetType(), childDefault, name + ":", properties, depth + 1))
+                    {
+                        allPassed = false;
+                    }
+
+                    continue;
+                }
+
+                // missing sub-class: only report it if validation fails (e.g. [Required]), otherwise leave it off
+                var childResult = PropertyValidator.ValidateProperty(instance, prop.Name);
+                if (childResult.Any())
+                {
+                    allPassed = false;
+                    properties.Add(new ConfigurationPropertyReport()
+                    {
+                        BaggageItem = prop.GetCustomAttribute<LuggageItemAttribute>() != null,
+                        Name = name,
+                        Description = prop.GetCustomAttribute<LuggageItemAttribute>()?.Description ?? String.Empty,
+                        Pass = false,
+                        Message = string.Join(", ", childResult.Select(r => r.ErrorMessage).Where(m => !string.IsNullOrWhiteSpace(m))),
+                        Required = PropertyValidator.IsRequired(prop)
+                    });
+                }
+
+                continue;
+            }
+
+            /**************************************************/
+            /*          baggage item (property check)         */
+            /**************************************************/
+
+            var baggageAttr = prop.GetCustomAttribute<LuggageItemAttribute>();
+            var baggageAttrConnectionString = prop.GetCustomAttribute<LuggageItemConnectionStringAttribute>();
+
+            /**************************************************/
+            /*                  validation                    */
+            /**************************************************/
+
+            // validate
+            var result = PropertyValidator.ValidateProperty(instance, prop.Name);
+
+            bool passed = false;
+
+            if (!result.Any())
+            {
+                passed = true;
+            }
+            else
+            {
+                allPassed = false;
+            }
+
+            // message
+            string message = string.Join(", ",
+                result
+                    .Select(r => r.ErrorMessage)
+                    .Where(m => !string.IsNullOrWhiteSpace(m)));
+
+            // required
+            var required = PropertyValidator.IsRequired(prop) ? true : false;
+
+            // secret
+            bool isSecret = baggageAttr?.Secret ?? false;
+
+            // expose value
+            bool expose = false;
+            string exposeValue = "";
+
+            // warning
+            if (isSecret == true && baggageAttr?.Expose == ExposeMethod.Full)
+            {
+                _logger.LogWarning("Property {PropertyName} in {ClassName} is marked as Secret but has an Expose method set to {ExposeMethod}. Secrets should not be exposed. Please review the configuration.", prop.Name, type.Name, baggageAttr.Expose);
+            }
+
+            // we don't allow secrets to be fully exposed. This is a safety measure to prevent accidental exposure of sensitive information.
+            if (isSecret == false && baggageAttr?.Expose == ExposeMethod.Full)
+            {
+                // expose: full
+                object? rawValue = prop.GetValue(instance);
+                exposeValue = MaskingHelper.Truncate(FormatValue(rawValue), _tsaConfiguration.MaxFullValueLength);
+                expose = true;
+            }
+            else if (baggageAttr?.Expose == ExposeMethod.Padded) 
+            {
+                // expose: padded
+                int? left = baggageAttr.ShowLeft;
+                int? right = baggageAttr.ShowRight;
+
+                object? rawValue = prop.GetValue(instance);
+                string? val = rawValue?.ToString();
+
+                if (isSecret == true) 
+                {
+                    // limit "****" in padding.
+                    exposeValue = MaskingHelper.MaskMiddleWithLimits(val, left, right, '*', _tsaConfiguration.MaxMaskedValueLength);
+                } else
+                {
+                    exposeValue = MaskingHelper.MaskMiddle(val, left, right, '*', _tsaConfiguration.MaxMaskedValueLength);
+                }
+                
+                expose = true;
+            }
+
+            // default value from the property initializer (never for secrets).
+            // the options binder leaves a property at its initializer value when the key is missing,
+            // so "unset" shows up either as empty or as equal to the default.
+            string? defaultValue = isSecret ? null : GetInitializerValue(prop, defaultInstance);
+            string currentValue = FormatValue(prop.GetValue(instance));
+            bool usingDefault = defaultValue != null && (string.IsNullOrWhiteSpace(currentValue) || currentValue == defaultValue);
+
+            // baggage item
+            var baggageItem = new ConfigurationPropertyReport()
+            {
+                BaggageItem = baggageAttr != null ? true : false,
+                Name = name,
+                Description = baggageAttr?.Description ?? String.Empty,
+                Pass = passed,
+                Message = message,
+                Required = required,
+                Secret = isSecret,
+                Expose = expose,
+                ExposeValue = exposeValue,
+                DefaultValue = defaultValue,
+                UsingDefault = usingDefault
+            };
+
+            // baggage item
+            properties.Add(baggageItem);
+        }
+
+        return allPassed;
+    }
+
+    private const int MaxNestingDepth = 8;
+
+    /// <summary>
+    ///  A nested configuration section: a class that isn't a string, collection or other simple value.
+    /// </summary>
+    private static bool IsSubClass(Type type) =>
+        type.IsClass
+        && type != typeof(string)
+        && type != typeof(Uri)
+        && type != typeof(Type)
+        && !typeof(IEnumerable).IsAssignableFrom(type)
+        && !typeof(Delegate).IsAssignableFrom(type);
+
+    private static object? SafeGetValue(PropertyInfo prop, object instance)
+    {
+        try
+        {
+            return prop.GetValue(instance);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static object? CreateDefaultInstance(Type? type)
