@@ -17,7 +17,6 @@ jobs:
       id-token: write
 
     env:
-      DOTNET_VERSION: '10.0.x'
       PROJECT_PATH: 'src/TerribleSettingsAuditor/TerribleSettingsAuditor.csproj'
 
     steps:
@@ -27,7 +26,11 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          # newest SDK builds every target; older runtimes are needed to run tests against them
+          dotnet-version: |
+            8.0.x
+            10.0.x
+            11.0.x
 
       - name: Restore
         run: dotnet restore $PROJECT_PATH
