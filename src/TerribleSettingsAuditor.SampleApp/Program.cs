@@ -93,6 +93,10 @@ builder.Services
 // default health checks, service discovery and http resilience.
 builder.AddServiceDefaults();
 
+// tsa metrics (incl. tsa.report.endpoint.enabled, which should be alerted on). register in every environment.
+builder.Services.AddOpenTelemetry()
+    .WithMetrics(metrics => metrics.AddTerribleSettingsAuditor());
+
 /****************************************/
 /*                tsa                   */
 /****************************************/

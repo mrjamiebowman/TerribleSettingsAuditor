@@ -101,11 +101,15 @@ public static class TsaEndpoints
 
         logger?.LogWarning("DANGER: TSA report endpoint mapped at {Pattern}. It exposes this app's configuration over HTTP (Debug build, Development, loopback only, keyed). This must NEVER happen in production.", pattern);
 
+        // metric for alerting: tsa.report.endpoint.enabled = 1 for as long as this app runs
+        OTel.RecordEndpointMapped(pattern, environment.EnvironmentName);
+
         return endpoints.MapGet(pattern, async (HttpContext context) =>
             {
                 // 4. same machine only, and not via a proxy
                 if (IsDirectLoopbackRequest(context) == false)
                 {
+                    OTel.RecordRejected("not_loopback");
                     return Results.NotFound();
                 }
 
@@ -115,6 +119,7 @@ public static class TsaEndpoints
                 if (string.IsNullOrEmpty(providedKey)
                     || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(providedKey), expectedKey))
                 {
+                    OTel.RecordRejected("invalid_key");
                     return Results.NotFound();
                 }
 
@@ -127,7 +132,12 @@ public static class TsaEndpoints
                     NoJoke = true
                 };
 
+                var stopwatch = Stopwatch.StartNew();
                 var screeningReport = await tsa.ScreenAsync(context.RequestServices, screeningOptions, context.RequestAborted);
+                stopwatch.Stop();
+
+                // metrics: request count, screening duration, settings total/failed per section
+                OTel.RecordReport(screeningReport, stopwatch.Elapsed);
 
                 // never cache a settings report
                 context.Response.Headers.CacheControl = "no-store";

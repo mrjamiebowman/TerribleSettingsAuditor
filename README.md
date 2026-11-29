@@ -243,6 +243,7 @@ The endpoint (`/_tsa/report`) is protected in layers. **Every gate must pass**, 
 | **Hidden from OpenAPI/Scalar** | The route is excluded from API descriptions. | The endpoint being listed in API docs. |
 | **`Cache-Control: no-store`** | Responses are never cached. | Reports left behind in browser or proxy caches. |
 | **Startup warning** | Whenever the route is mapped, the app logs `DANGER: TSA report endpoint mapped…`. | The endpoint ever being on silently. |
+| **Alertable metric** | `tsa.report.endpoint.enabled` reports `1` for as long as the route is mapped. See [Alerting](#alerting). | The endpoint being on anywhere without someone being paged. |
 
 #### Report contents
 
@@ -250,6 +251,46 @@ The endpoint (`/_tsa/report`) is protected in layers. **Every gate must pass**, 
 |---|---|---|
 | **Secrets are masked** | Values marked `Secret = true` are only shown padded (`clie****`), never in full. | Full secrets in the report. |
 | **No defaults for secrets** | Default values are never shown for secrets. | Secret defaults defined in code leaking. |
+
+### Alerting
+
+Add TSA's metrics to every app's OpenTelemetry setup, **including production**, so a mistake can be detected:
+
+```csharp
+builder.Services.AddOpenTelemetry()
+    .WithMetrics(metrics => metrics.AddTerribleSettingsAuditor());
+```
+
+Then alert on this gauge:
+
+| Metric | Value | Tags |
+|---|---|---|
+| `tsa.report.endpoint.enabled` | `1` while the report endpoint is mapped, from startup until the app stops | `deployment.environment.name`, `host.name`, `url.path` |
+
+* **Alert on any value > 0** outside local development. It means an app is running with an endpoint that exposes its configuration. Treat it as a security incident.
+* **No metric is the normal, safe state.** The gauge is only reported once `MapTsaReport()` actually maps the route, so production apps should never report it at all.
+* It fires at startup, before anyone calls the endpoint. You don't have to wait for an attacker to hit it.
+
+Example (Prometheus with OTLP ingestion; the service name arrives as `job`). Adjust names and labels for your backend:
+
+```yaml
+- alert: TsaReportEndpointEnabled
+  expr: max by (job, instance, host_name, deployment_environment_name) (tsa_report_endpoint_enabled) > 0
+  for: 0m
+  labels:
+    severity: critical
+  annotations:
+    summary: "TSA report endpoint is enabled on {{ $labels.job }} ({{ $labels.host_name }})"
+    description: "This endpoint exposes application configuration and must never run outside local development."
+```
+
+The other TSA metrics are useful alongside it:
+
+| Metric | Type | Tags | Use |
+|---|---|---|---|
+| `tsa.report.requests` | Counter | `tsa.outcome` (`pass`, `fail`, `rejected`), `tsa.reject_reason` (`not_loopback`, `invalid_key`) | `rejected` means something is probing the endpoint. |
+| `tsa.report.duration` | Histogram (s) | `tsa.outcome` | How long a screening takes. |
+| `tsa.settings.total` / `tsa.settings.failed` | Gauge | `tsa.configuration` | Settings audited / failing per section in the latest report. |
 
 ### How the key stays in sync with Aspire
 

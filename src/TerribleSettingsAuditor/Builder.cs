@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using OpenTelemetry.Metrics;
 using TerribleSettingsAuditor.Configuration;
 using TerribleSettingsAuditor.Helpers;
 using TerribleSettingsAuditor.Interfaces;
@@ -44,6 +45,24 @@ public static class Builder
         builder.Services.TryAddTransient<ITsaConfigValidator, TsaConfigValidator>();
 
         return builder;
+    }
+
+    /// <summary>
+    ///  Exports Terrible Settings Auditor (TSA) metrics through OpenTelemetry.
+    ///  <para>
+    ///   Register this in every app, <b>including production</b>, so <c>tsa.report.endpoint.enabled</c>
+    ///   can be alerted on if the report endpoint is ever mapped where it shouldn't be.
+    ///  </para>
+    ///  <code>
+    ///  builder.Services.AddOpenTelemetry()
+    ///      .WithMetrics(metrics => metrics.AddTerribleSettingsAuditor());
+    ///  </code>
+    /// </summary>
+    public static MeterProviderBuilder AddTerribleSettingsAuditor(this MeterProviderBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        return builder.AddMeter(OTel.MeterName);
     }
 
     /// <summary>
