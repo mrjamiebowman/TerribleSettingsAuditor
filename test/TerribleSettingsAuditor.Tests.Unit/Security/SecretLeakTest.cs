@@ -170,14 +170,19 @@ public class SecretLeakTest : IDisposable
         Assert.Contains('*', exposed);
     }
 
-    [Theory(Skip = "Known gap: with MaxMaskedValueLength disabled, a secret with large ShowLeft/ShowRight shows all but one character.")]
+    [Theory]
     [InlineData(null)]
     [InlineData(0)]
-    public async Task Report_GreedySecret_NoLimit_KeepsMiddleHidden(int? maxLength)
+    [InlineData(1000)]
+    public async Task Report_GreedySecret_NoLimit_ShowsAtMostHalf(int? maxLength)
     {
         var result = await ScreeningHarness.RunValidAsync(new TsaConfiguration() { MaxMaskedValueLength = maxLength });
 
-        AssertNoLeak(result.Property(nameof(SecretsOptions), "Greedy").ExposeValue!, "Greedy.ExposeValue");
+        string secret = SecretValues.For("Greedy");
+        string exposed = result.Property(nameof(SecretsOptions), "Greedy").ExposeValue!;
+
+        AssertNoLeak(exposed, "Greedy.ExposeValue");
+        Assert.True(exposed.Count(c => c != '*') <= secret.Length / 2, $"'{exposed}' shows more than half of the secret");
     }
 
     [Fact]
@@ -215,9 +220,6 @@ public class SecretLeakTest : IDisposable
         var tsaConfiguration = new TsaConfiguration() { MaxMaskedValueLength = maxMaskedValueLength, MaxFullValueLength = null };
         var result = await ScreeningHarness.RunAsync(SettingsWithEverySecret(), tsaConfiguration);
         var service = new TsaCliService(NullLogger<ITsaCliService>.Instance, new TsaConsoleTableWriter(), tsaConfiguration);
-
-        // the greedy secret is the only one that can reach the canary once the limit is raised; checked separately
-        result.Section(nameof(SecretsOptions)).Properties.RemoveAll(p => p.Name == "Greedy" && maxMaskedValueLength > 30);
 
         string path = service.WriteJsonReport(result.Report, Path.Combine(_root, "report.json"));
 

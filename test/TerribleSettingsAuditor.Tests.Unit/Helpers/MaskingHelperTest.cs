@@ -70,6 +70,43 @@ public class MaskingHelperTest
     }
 
     [Theory]
+    [InlineData("a", 0)]
+    [InlineData("ab", 1)]
+    [InlineData("abcd", 2)]
+    [InlineData("abcde", 2)]
+    [InlineData("0123456789", 5)]
+    public void MaskMiddleWithLimits_ShortSecret_ShowsAtMostHalf(string value, int expectedVisible)
+    {
+        // ShowLeft is far longer than the secret; only half of it may be shown
+        var result = MaskingHelper.MaskMiddleWithLimits(value, 25, 0, '*', 30);
+
+        Assert.Equal(value[..expectedVisible], result.TrimEnd('*'));
+        Assert.Equal(30, result.Length);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(1000)]
+    public void MaskMiddleWithLimits_GreedyEdges_ShowsAtMostHalf(int? maxLength)
+    {
+        var result = MaskingHelper.MaskMiddleWithLimits(LongValue, 500, 500, '*', maxLength);
+
+        Assert.True(result.Count(c => c != '*') <= LongValue.Length / 2);
+        Assert.StartsWith("a", result);
+        Assert.EndsWith("b", result);
+    }
+
+    [Fact]
+    public void MaskMiddleWithLimits_EdgesWithinHalf_Unchanged()
+    {
+        // the sample app's connection strings: ShowLeft = 25 of a long value
+        var result = MaskingHelper.MaskMiddleWithLimits(LongValue, 25, 0, '*', null);
+
+        Assert.StartsWith(new string('a', 25) + "*", result);
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     public void MaskMiddleWithLimits_MissingSecret_ReturnsEmpty(string? value)

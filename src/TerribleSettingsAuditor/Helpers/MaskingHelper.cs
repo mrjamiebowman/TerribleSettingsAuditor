@@ -29,8 +29,9 @@ internal static class MaskingHelper
             ? minimumLength
             : Math.Min(minimumLength, effectiveMaxLength);
 
-        // We must always leave at least one masked character.
-        int maxVisibleFromValue = Math.Max(0, value.Length - 1);
+        // At most half of a secret is ever shown, whatever ShowLeft/ShowRight and the length limits say.
+        // (Leaving just one masked character would leak nearly the whole secret when the limit is disabled.)
+        int maxVisibleFromValue = MaxVisibleSecretCharacters(value.Length);
 
         // Visible character budget if maxLength is enforced.
         int visibleBudget = effectiveMaxLength == int.MaxValue
@@ -60,10 +61,10 @@ internal static class MaskingHelper
             }
         }
 
-        // Final safety so we never reveal the full value.
-        if (left + right >= value.Length)
+        // Final safety so we never reveal more than half of the value.
+        if (left + right > maxVisibleFromValue)
         {
-            int allowedVisible = Math.Max(0, value.Length - 1);
+            int allowedVisible = maxVisibleFromValue;
 
             if (left > allowedVisible)
             {
@@ -109,6 +110,11 @@ internal static class MaskingHelper
         var fullString = leftPart + maskedPart + rightPart;
         return fullString;
     }
+
+    /// <summary>
+    ///  The most characters of a secret that may be shown: half its length, rounded down.
+    /// </summary>
+    public static int MaxVisibleSecretCharacters(int length) => Math.Max(0, length / 2);
 
     public static string MaskMiddle(string? value, int? showLeft = null, int? showRight = null, char maskChar = '*', int? maxLength = null)
     {
