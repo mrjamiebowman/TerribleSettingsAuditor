@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using OpenTelemetry.Metrics;
 using TerribleSettingsAuditor.Configuration;
 using TerribleSettingsAuditor.Helpers;
 using TerribleSettingsAuditor.Interfaces;
@@ -44,6 +45,22 @@ public static class Builder
         builder.Services.TryAddTransient<ITsaConfigValidator, TsaConfigValidator>();
 
         return builder;
+    }
+
+    /// <summary>
+    ///  Exports Terrible Settings Auditor (TSA) metrics through OpenTelemetry:
+    ///  <c>tsa.screenings</c>, <c>tsa.screening.duration</c>, <c>tsa.settings.total</c> and <c>tsa.settings.failed</c>.
+    ///  Only counts are exported, never setting values, so it is safe in every environment.
+    ///  <code>
+    ///  builder.Services.AddOpenTelemetry()
+    ///      .WithMetrics(metrics => metrics.AddTerribleSettingsAuditor());
+    ///  </code>
+    /// </summary>
+    public static MeterProviderBuilder AddTerribleSettingsAuditor(this MeterProviderBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        return builder.AddMeter(OTel.MeterName);
     }
 
     /// <summary>
@@ -94,6 +111,11 @@ public static class Builder
 
         // screening options
         ScreeningOptions screeningOptions = new ScreeningOptions();
+        screeningOptions.Assemblies = assemblies;
+
+        // metrics: startup screening runs before the host starts, so make sure the OpenTelemetry
+        // MeterProvider (if the app uses one) is built and listening first, or these measurements are lost.
+        app.ApplicationServices.GetService<MeterProvider>();
 
         // screening report
         var screeningReport = await tsa.ScreenAsync(app.ApplicationServices, screeningOptions, cancellationToken);

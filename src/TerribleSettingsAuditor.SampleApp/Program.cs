@@ -19,6 +19,14 @@ builder.Configuration
     .AddEnvironmentVariables()
     .AddJsonFile("appsettings.overrides.json", optional: true, reloadOnChange: true);
 
+/****************************************/
+/*      service defaults (aspire)       */
+/****************************************/
+
+// opentelemetry (logs, metrics, traces -> OTLP when OTEL_EXPORTER_OTLP_ENDPOINT is set, i.e. under Aspire),
+// default health checks, service discovery and http resilience.
+builder.AddServiceDefaults();
+
 ////// this is one way to validate configuration but it only validates on run...
 ////// if we want to see this in a CI/CD pipeline then TSA is the way to go!
 //builder.Services
@@ -103,8 +111,8 @@ var app = builder.Build();
 // CLI commands always win over settings.
 await app.UseTerribleSettingsAuditorAsync(args);
 
-// health checks
-app.MapHealthChecks("/health");
+// health checks: /health (all checks, incl. sql) and /alive (liveness). development only.
+app.MapDefaultEndpoints();
 
 // scalar
 app.MapOpenApi();

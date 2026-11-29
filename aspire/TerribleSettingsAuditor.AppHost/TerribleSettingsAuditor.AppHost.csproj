@@ -1,4 +1,4 @@
-<Project Sdk="Aspire.AppHost.Sdk/17.0.0">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -9,11 +9,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\TerribleSettingsAuditor.SampleApp.NoTsa\TerribleSettingsAuditor.SampleApp.NoTsa.csproj" />
-    <ProjectReference Include="..\..\src\TerribleSettingsAuditor.SampleApp\TerribleSettingsAuditor.SampleApp.csproj" />
-
-    <!-- TSA Aspire integration (a library, not a resource) -->
-    <ProjectReference Include="..\..\src\TerribleSettingsAuditor.Aspire.Hosting\TerribleSettingsAuditor.Aspire.Hosting.csproj" IsAspireProjectResource="false" />
+    <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.0" />
   </ItemGroup>
 
 </Project>

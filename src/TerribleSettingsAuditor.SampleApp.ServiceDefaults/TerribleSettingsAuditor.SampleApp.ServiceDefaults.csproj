@@ -19,4 +19,9 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.19.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- metrics.AddTerribleSettingsAuditor() -->
+    <ProjectReference Include="..\TerribleSettingsAuditor\TerribleSettingsAuditor.csproj" />
+  </ItemGroup>
+
 </Project>

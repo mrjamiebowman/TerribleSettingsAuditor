@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 using System.Collections;
+using System.Diagnostics;
 using System.Reflection;
 using TerribleSettingsAuditor.Abstractions;
 using TerribleSettingsAuditor.Configuration;
@@ -32,6 +33,9 @@ public class TSA : ITSA
         var screeningReport = new ScreeningReport();
 
         bool pass = true;
+
+        // metrics: duration of this screening
+        var stopwatch = Stopwatch.StartNew();
 
         // default screening settings
         if (screeningOptions == null)
@@ -98,6 +102,10 @@ public class TSA : ITSA
 
         // pass or fail
         screeningReport.Pass = pass;
+
+        // metrics: screenings, duration, settings total/failed per section (counts only, never values)
+        stopwatch.Stop();
+        OTel.RecordScreening(screeningReport, stopwatch.Elapsed);
 
         return screeningReport;
     }
