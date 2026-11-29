@@ -134,8 +134,40 @@ public static class Builder
     /// <summary>
     ///  True if any of the given flags appear in the arguments (case-insensitive).
     /// </summary>
-    private static bool HasArg(string[] args, params string[] flags) =>
+    internal static bool HasArg(string[] args, params string[] flags) =>
         args.Any(arg => flags.Any(flag => arg.Equals(flag, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>
+    ///  The arguments after "tsa". Empty when "tsa" isn't present.
+    ///  tsa flags must come after "tsa", but can be in any order (i.e., "tsa --json --screen" == "tsa --screen --json")
+    /// </summary>
+    internal static string[] GetTsaArgs(string[]? args)
+    {
+        if (args == null || !args.Contains("tsa"))
+        {
+            return Array.Empty<string>();
+        }
+
+        return args.SkipWhile(x => x != "tsa").Skip(1).ToArray();
+    }
+
+    /// <summary>
+    ///  Builds the screening options from the arguments after "tsa".
+    /// </summary>
+    internal static ScreeningOptions ParseScreeningOptions(string[] tsaArgs)
+    {
+        // --json [file]  -> file defaults to tsa-report.json; "--json -" writes to stdout
+        bool optionJson = TryGetJsonPath(tsaArgs, out string? jsonPath);
+
+        return new ScreeningOptions()
+        {
+            NoJoke = HasArg(tsaArgs, "--no-joke", "--nojoke"),
+            Quiet = HasArg(tsaArgs, "--quiet"),
+            NoAbort = HasArg(tsaArgs, "--no-abort", "--noabort"),
+            Json = optionJson,
+            JsonPath = jsonPath
+        };
+    }
 
     public const string DefaultJsonReportFile = "tsa-report.json";
 
@@ -144,7 +176,7 @@ public static class Builder
     ///  The next argument is only treated as the file name if it isn't another flag.
     ///  jsonPath is null when the report should go to stdout ("--json -").
     /// </summary>
-    private static bool TryGetJsonPath(string[] args, out string? jsonPath)
+    internal static bool TryGetJsonPath(string[] args, out string? jsonPath)
     {
         jsonPath = null;
 
@@ -200,24 +232,9 @@ public static class Builder
         /*                params                */
         /****************************************/
 
-        // tsa flags must come after "tsa", but can be in any order (i.e., "tsa --json --screen" == "tsa --screen --json")
-        string[] tsaArgs = args!.SkipWhile(x => x != "tsa").Skip(1).ToArray();
+        string[] tsaArgs = GetTsaArgs(args);
 
-        bool optionNoJoke = HasArg(tsaArgs, "--no-joke", "--nojoke");
-
-        bool optionQuiet = HasArg(tsaArgs, "--quiet");
-
-        bool optionNoAbort = HasArg(tsaArgs, "--no-abort", "--noabort");
-
-        // --json [file]  -> file defaults to tsa-report.json; "--json -" writes to stdout
-        bool optionJson = TryGetJsonPath(tsaArgs, out string? jsonPath);
-
-        ScreeningOptions screeningOptions = new ScreeningOptions();
-        screeningOptions.NoJoke = optionNoJoke;
-        screeningOptions.Quiet = optionQuiet;
-        screeningOptions.NoAbort = optionNoAbort;
-        screeningOptions.Json = optionJson;
-        screeningOptions.JsonPath = jsonPath;
+        ScreeningOptions screeningOptions = ParseScreeningOptions(tsaArgs);
 
         /****************************************/
         /*             general cli              */
