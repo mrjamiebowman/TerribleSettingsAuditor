@@ -1,0 +1,92 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write         # test results check run
+  pull-requests: write  # coverage comment on pull requests
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    env:
+      TEST_PROJECT: 'test/TerribleSettingsAuditor.Tests.Unit/TerribleSettingsAuditor.Core.Tests.Unit.csproj'
+      DOTNET_NOLOGO: true
+      # fork pull requests get a read-only token, so they can't post a check run or a comment
+      CAN_WRITE: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          # the 11 SDK builds every library target; tests run on net10.0
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Test
+        # coverage settings (library only) come from test/.../coverlet.runsettings
+        run: >
+          dotnet test $TEST_PROJECT
+          --configuration Release
+          --logger "trx;LogFileName=test-results.trx"
+          --collect "XPlat Code Coverage"
+          --results-directory TestResults
+
+      - name: Publish test results
+        if: ${{ !cancelled() && env.CAN_WRITE == 'true' }}
+        uses: dorny/test-reporter@v3
+        with:
+          name: Unit tests
+          path: TestResults/*.trx
+          reporter: dotnet-trx
+          fail-on-error: true
+
+      - name: Generate coverage report
+        if: ${{ !cancelled() }}
+        uses: danielpalme/ReportGenerator-GitHub-Action@v5
+        with:
+          # one level deep: the trx logger also copies the file under TestResults/<run>/In/, which would double up
+          reports: TestResults/*/coverage.cobertura.xml
+          targetdir: CoverageReport
+          reporttypes: HtmlInline;MarkdownSummaryGithub;Badges
+          title: Terrible Settings Auditor
+
+      - name: Add coverage to job summary
+        if: ${{ !cancelled() }}
+        run: cat CoverageReport/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment coverage on pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && env.CAN_WRITE == 'true' }}
+        uses: marocchino/sticky-pull-request-comment@v3.0.5
+        with:
+          header: coverage
+          path: CoverageReport/SummaryGithub.md
+
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: CoverageReport
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: TestResults
