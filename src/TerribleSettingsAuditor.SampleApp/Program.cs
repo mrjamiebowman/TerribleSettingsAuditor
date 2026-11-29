@@ -86,6 +86,14 @@ builder.Services
         tags: new[] { "tsa", "db", "ready" });
 
 /****************************************/
+/*      service defaults (aspire)       */
+/****************************************/
+
+// opentelemetry (logs, metrics, traces -> OTLP when OTEL_EXPORTER_OTLP_ENDPOINT is set, i.e. under Aspire),
+// default health checks, service discovery and http resilience.
+builder.AddServiceDefaults();
+
+/****************************************/
 /*                tsa                   */
 /****************************************/
 
@@ -103,8 +111,8 @@ var app = builder.Build();
 // CLI commands always win over settings.
 await app.UseTerribleSettingsAuditorAsync(args);
 
-// health checks
-app.MapHealthChecks("/health");
+// health checks: /health (all checks, incl. sql) and /alive (liveness). development only.
+app.MapDefaultEndpoints();
 
 // tsa: private report for the Aspire dashboard ("TSA Report" command).
 // not even referenced in Release builds. in Debug it is still only mapped in Development,
