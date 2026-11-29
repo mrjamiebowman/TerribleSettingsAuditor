@@ -7,7 +7,8 @@ var builder = DistributedApplication.CreateBuilder(args);
 var launchProfile = builder.Configuration.GetValue<string>("LAUNCH_PROFILE") ?? "DEV";
 
 // projects
-builder.AddProject<TerribleSettingsAuditor_SampleApp>("api-sampleapp", launchProfile);
+builder.AddProject<TerribleSettingsAuditor_SampleApp>("api-sampleapp", launchProfile)
+    .WithTsaReport();
 
 builder.AddProject<Projects.TerribleSettingsAuditor_SampleApp_NoTsa>("terriblesettingsauditor-sampleapp-notsa");
 
