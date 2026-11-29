@@ -12,6 +12,7 @@
   <Folder Name="/src/">
     <Project Path="src/TerribleSettingsAuditor.Abstractions/TerribleSettingsAuditor.Abstractions.csproj" />
     <Project Path="src/TerribleSettingsAuditor/TerribleSettingsAuditor.csproj" />
+    <Project Path="src/TerribleSettingsAuditor.Aspire.Hosting/TerribleSettingsAuditor.Aspire.Hosting.csproj" />
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/TerribleSettingsAuditor.Tests.Unit/TerribleSettingsAuditor.Core.Tests.Unit.csproj" />

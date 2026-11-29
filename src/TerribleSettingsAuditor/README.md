@@ -2,6 +2,17 @@
 Terrible Settings Auditor is an independent developer tool and is not affiliated with or endorsed by the Transportation Security Administration.   
 This tool is used for auditing and generating configuration in CI/CD pipelines or on demand configuration testing.   
 
+## 🚨 Aspire dashboard report: local development only
+`app.MapTsaReport()` exposes the app's configuration over HTTP for the .NET Aspire dashboard (`TerribleSettingsAuditor.Aspire.Hosting`). **It must never run in production.** Always wrap it in `#if DEBUG`:
+
+```csharp
+#if DEBUG
+app.MapTsaReport();
+#endif
+```
+
+It is only mapped in a Debug build, in Development, when the Aspire AppHost injects a random per-run key (`TSA__ReportKey` environment variable only), and it only answers loopback requests carrying that key. Everything else gets a 404. See the project README for the full list of gates.
+
 ## Attributes
 We combine attributes with DataAnnotations to validate configuration. This tool can also output the configuration value and mask / show some of the secret. This is for linting and quick verification.
 

@@ -106,6 +106,13 @@ await app.UseTerribleSettingsAuditorAsync(args);
 // health checks
 app.MapHealthChecks("/health");
 
+// tsa: private report for the Aspire dashboard ("TSA Report" command).
+// not even referenced in Release builds. in Debug it is still only mapped in Development,
+// when the Aspire AppHost provides a key (TSA__ReportKey), and only answers loopback requests.
+#if DEBUG
+app.MapTsaReport();
+#endif
+
 // scalar
 app.MapOpenApi();
 app.MapScalarApiReference();

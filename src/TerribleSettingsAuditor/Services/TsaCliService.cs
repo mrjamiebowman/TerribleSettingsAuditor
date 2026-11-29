@@ -137,7 +137,7 @@ public class TsaCliService : ITsaCliService
         return fullPath;
     }
 
-    private static string ToJson(ScreeningReport screeningReport)
+    internal static string ToJson(ScreeningReport screeningReport)
     {
         var report = new ScreeningReport()
         {

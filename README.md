@@ -91,6 +91,9 @@ Work in progress... but we want to extend this to generate schemas and do even m
 ### TerribleSettingsAuditor.Abstractions
 * Low-level package for attributes and configuration. (.NET Standard 2.0 for max compatibility)
 
+### TerribleSettingsAuditor.Aspire.Hosting
+* .NET Aspire integration that adds a **TSA Report** button to the Aspire dashboard. **Local development only.** See [.NET Aspire Dashboard Report](#-net-aspire-dashboard-report-local-development-only).
+
 ## 📓 Attributes   
 We used creative names to distinguish our attributes.
 
@@ -161,6 +164,101 @@ We can now run CLI commands through the `LaunchSettings.json` file or through te
 This is meant to be a paradoy and to make this process fun.   
 
 ![Screening Report](.docs/tsa-screen.png) 
+
+## 🚨 .NET Aspire Dashboard Report (Local Development only)
+
+`TerribleSettingsAuditor.Aspire.Hosting` adds a **TSA Report** button to the Aspire dashboard. Clicking it screens the running app's settings and shows the report in a dialog.
+
+> [!CAUTION]
+> **This feature exposes your application's configuration over HTTP.** It exists for local development with the Aspire AppHost and **must never run in production**. Read [Protections](#protections) before using it.
+
+### Usage
+
+AppHost:
+
+```csharp
+builder.AddDotnetProject("api", "../src/Api/Api.csproj")
+       .WithTsaReport();
+```
+
+App (`Program.cs`). Always wrap the call in `#if DEBUG`:
+
+```csharp
+#if DEBUG
+app.MapTsaReport();
+#endif
+```
+
+### How dangerous is it?
+
+If the endpoint were ever reachable in production, anyone who could call it would see:
+
+* every configuration section and setting name, and which settings are required or failing
+* every value marked `Expose = ExposeMethod.Full`, in plain text (tenant IDs, client IDs, URLs, hostnames)
+* the visible part of masked secrets (e.g. `ShowLeft = 25` shows the start of a connection string, including the server name)
+* **any secret you forgot to mark `Secret = true`** while setting `Expose = ExposeMethod.Full`, **in plain text**
+
+That is enough to map your infrastructure, and in the worst case to read credentials. Treat it like a debug console.
+
+### Protections
+
+The endpoint (`/_tsa/report`) is protected in layers. **Every gate must pass**, or the route is never mapped or the request gets a `404` that looks exactly like a missing route.
+
+#### Build
+
+| Protection | What it does | What it stops |
+|---|---|---|
+| **`#if DEBUG` at the call site** | `app.MapTsaReport()` is only compiled into Debug builds. | A Release build never references the route at all. |
+| **Debug-build check in the library** | `MapTsaReport()` does nothing unless the app's entry assembly was compiled with optimizations disabled. | Release builds, even if someone removes the `#if DEBUG`. |
+
+#### Environment
+
+| Protection | What it does | What it stops |
+|---|---|---|
+| **Development only, no override** | The route is only mapped when `ASPNETCORE_ENVIRONMENT` is `Development`. There is no `allowOutsideDevelopment` switch to turn this off. | Staging and production environments. |
+
+#### Key
+
+| Protection | What it does | What it stops |
+|---|---|---|
+| **Random key per run** | The AppHost generates a new 256-bit key (`RandomNumberGenerator`) every time it starts. | Guessing or reusing a key. |
+| **Environment variable only** | The key is read only from the `TSA__ReportKey` environment variable, never from appsettings, user secrets, Key Vault or App Configuration. | Keys committed to config files or pulled in from shared config stores. |
+| **Minimum length** | Keys shorter than 32 characters are rejected: the route is not mapped and a warning is logged. | Weak, hand-typed keys. |
+| **In memory only** | The key lives in the AppHost and the app's process for that run. It is never written to disk or committed. | Keys leaking through files or source control. |
+| **Run mode only** | The key is only added during a local `aspire run`. `aspire publish` / `azd deploy` output never contains it. | A deployed app ever having a key (no key means no route). |
+
+#### Request
+
+| Protection | What it does | What it stops |
+|---|---|---|
+| **Loopback only** | The request must come from the same machine. | Requests from the network or the internet. |
+| **No proxies** | Requests carrying `X-Forwarded-*`, `Forwarded`, `X-Real-IP` or `X-Original-For` headers are rejected. | Requests relayed by a reverse proxy on the same host, which would otherwise look local. |
+| **Key header must match** | `X-TSA-Report-Key` must equal this run's key, compared in constant time. | Anyone without this run's key, and timing attacks. |
+| **Indistinguishable 404** | A missing gate, wrong key or bad origin all return a plain `404`. | Attackers discovering that the endpoint exists. |
+
+#### Visibility
+
+| Protection | What it does | What it stops |
+|---|---|---|
+| **Hidden from OpenAPI/Scalar** | The route is excluded from API descriptions. | The endpoint being listed in API docs. |
+| **`Cache-Control: no-store`** | Responses are never cached. | Reports left behind in browser or proxy caches. |
+| **Startup warning** | Whenever the route is mapped, the app logs `DANGER: TSA report endpoint mapped…`. | The endpoint ever being on silently. |
+
+#### Report contents
+
+| Protection | What it does | What it stops |
+|---|---|---|
+| **Secrets are masked** | Values marked `Secret = true` are only shown padded (`clie****`), never in full. | Full secrets in the report. |
+| **No defaults for secrets** | Default values are never shown for secrets. | Secret defaults defined in code leaking. |
+
+### How the key stays in sync with Aspire
+
+There is nothing to configure or store:
+
+1. When you `aspire run` (or F5 the AppHost), `WithTsaReport()` generates a **new 256-bit random key** for that run.
+2. The AppHost injects it into the app as the `TSA__ReportKey` environment variable.
+3. The dashboard's **TSA Report** button sends the same key in the `X-TSA-Report-Key` header.
+4. When the AppHost stops, the key is gone, and a new one is generated next run.
 
 
 ## ⚖️ Legal Disclaimer & Parody Notice
