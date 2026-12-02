@@ -8,6 +8,14 @@ public class ScreeningOptions
 {
     public bool ValidateConfiguration = true;
 
+    /// <summary>
+    ///  Show a TSA joke at the top of the screening report (tsa --screen --joke). Off by default.
+    /// </summary>
+    public bool Joke { get; set; }
+
+    /// <summary>
+    ///  Never show a joke, even with --joke (tsa --no-joke). Kept so existing pipelines that pass it still work.
+    /// </summary>
     public bool NoJoke { get; set; }
 
     public bool Quiet { get; set; }

@@ -56,6 +56,7 @@ public class CliArgumentParsingTest
 
         Assert.False(options.Quiet);
         Assert.False(options.NoAbort);
+        Assert.False(options.Joke);
         Assert.False(options.NoJoke);
         Assert.False(options.Json);
         Assert.Null(options.JsonPath);
@@ -75,6 +76,20 @@ public class CliArgumentParsingTest
     public void ParseScreeningOptions_NoJoke(string flag)
     {
         Assert.True(Builder.ParseScreeningOptions(new[] { "--screen", flag }).NoJoke);
+    }
+
+    [Theory]
+    [InlineData("--joke")]
+    [InlineData("-j")]
+    public void ParseScreeningOptions_Joke(string flag)
+    {
+        Assert.True(Builder.ParseScreeningOptions(new[] { "--screen", flag }).Joke);
+    }
+
+    [Fact]
+    public void ParseScreeningOptions_NoJokeWinsOverJoke()
+    {
+        Assert.False(Builder.ParseScreeningOptions(new[] { "--screen", "--joke", "--no-joke" }).Joke);
     }
 
     [Fact]

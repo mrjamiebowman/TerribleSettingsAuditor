@@ -29,7 +29,7 @@ public class TsaCliService : ITsaCliService
     public void ShowReport(ScreeningReport screeningReport, ScreeningOptions? screeningOptions)
     {
         Console.WriteLine("");
-        if (screeningOptions?.Quiet == false)
+        if (screeningOptions?.Quiet == false && screeningOptions.Joke)
         {
             Console.WriteLine("");
             CLI.WriteLineGreen($" 👮 TSA: {CLI.GenerateRandomScreeningReportMessage()}");
@@ -221,6 +221,7 @@ public class TsaCliService : ITsaCliService
         Console.WriteLine("tsa --screen              Ensures all configuration and settings are present.");
         Console.WriteLine("tsa --screen --json [file] Writes the screening report as JSON (default: tsa-report.json, \"-\" for stdout).");
         //Console.WriteLine("tsa --generate          Creates a scaffolded tsa.json configuration file for TSA settings.");
+        Console.WriteLine("tsa --screen --joke       Adds a joke to the top of the screening report.");
         Console.WriteLine("tsa --joke                On the house — courtesy of your flight.");
     }
 

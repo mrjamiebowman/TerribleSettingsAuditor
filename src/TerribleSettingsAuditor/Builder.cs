@@ -159,9 +159,12 @@ public static class Builder
         // --json [file]  -> file defaults to tsa-report.json; "--json -" writes to stdout
         bool optionJson = TryGetJsonPath(tsaArgs, out string? jsonPath);
 
+        bool noJoke = HasArg(tsaArgs, "--no-joke", "--nojoke");
+
         return new ScreeningOptions()
         {
-            NoJoke = HasArg(tsaArgs, "--no-joke", "--nojoke"),
+            Joke = HasArg(tsaArgs, "--joke", "-j") && noJoke == false,
+            NoJoke = noJoke,
             Quiet = HasArg(tsaArgs, "--quiet"),
             NoAbort = HasArg(tsaArgs, "--no-abort", "--noabort"),
             Json = optionJson,
@@ -263,8 +266,8 @@ public static class Builder
             Environment.Exit(0);
         }
 
-        // tsa: joke
-        if (HasArg(tsaArgs, "--joke", "-j"))
+        // tsa: joke (on its own; with --screen the joke is shown in the report instead)
+        if (HasArg(tsaArgs, "--joke", "-j") && HasArg(tsaArgs, "--screen", "-s") == false)
         {
             TsaCliService.GenerateJoke();
             Environment.Exit(0);

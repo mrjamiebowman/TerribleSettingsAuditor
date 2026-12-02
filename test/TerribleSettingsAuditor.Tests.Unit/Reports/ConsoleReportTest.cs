@@ -94,15 +94,38 @@ public class ConsoleReportTest
     }
 
     [Fact]
-    public void ShowReport_NotQuiet_IncludesTsaLine()
+    public void ShowReport_Joke_IncludesTsaLine()
+    {
+        var service = new TsaCliService(NullLogger<ITsaCliService>.Instance, new RecordingTableWriter(), new TsaConfiguration());
+
+        using var console = new ConsoleCapture();
+        service.ShowReport(new ScreeningReport(), new ScreeningOptions() { Quiet = false, Joke = true });
+
+        Assert.Contains("👮 TSA:", console.Output);
+        Assert.Contains("Screening Report", console.Output);
+    }
+
+    [Fact]
+    public void ShowReport_NoJokeFlag_SkipsTsaLine()
     {
         var service = new TsaCliService(NullLogger<ITsaCliService>.Instance, new RecordingTableWriter(), new TsaConfiguration());
 
         using var console = new ConsoleCapture();
         service.ShowReport(new ScreeningReport(), new ScreeningOptions() { Quiet = false });
 
-        Assert.Contains("👮 TSA:", console.Output);
+        Assert.DoesNotContain("👮 TSA:", console.Output);
         Assert.Contains("Screening Report", console.Output);
+    }
+
+    [Fact]
+    public void ShowReport_QuietWithJoke_SkipsTsaLine()
+    {
+        var service = new TsaCliService(NullLogger<ITsaCliService>.Instance, new RecordingTableWriter(), new TsaConfiguration());
+
+        using var console = new ConsoleCapture();
+        service.ShowReport(new ScreeningReport(), new ScreeningOptions() { Quiet = true, Joke = true });
+
+        Assert.DoesNotContain("👮 TSA:", console.Output);
     }
 
     [Fact]
