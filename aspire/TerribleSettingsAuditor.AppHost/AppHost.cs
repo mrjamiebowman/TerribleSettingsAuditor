@@ -11,6 +11,6 @@ builder.AddDotnetProject("api-sampleapp", "../../src/TerribleSettingsAuditor.Sam
        // screen settings on startup so the TSA metrics show up in the dashboard
        .WithEnvironment("TSA__ScreenOnStartup", "true");
 
-builder.AddDotnetProject("terriblesettingsauditor-sampleapp-notsa", "../../src/TerribleSettingsAuditor.SampleApp.NoTsa/TerribleSettingsAuditor.SampleApp.NoTsa.csproj");
+builder.AddDotnetProject("api-sampleapp-no-tsa", "../../src/TerribleSettingsAuditor.SampleApp.NoTsa/TerribleSettingsAuditor.SampleApp.NoTsa.csproj");
 
 builder.Build().Run();

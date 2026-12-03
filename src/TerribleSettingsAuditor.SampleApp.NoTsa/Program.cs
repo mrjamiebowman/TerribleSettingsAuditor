@@ -14,6 +14,11 @@ builder.Services.AddOpenApi();
 /*  native configuration validation  */
 /*************************************/
 
+// microsoft's documentation on options validation.
+// https://learn.microsoft.com/en-us/aspnet/core/fundamentals/configuration/options?view=aspnetcore-11.0#options-validation
+// https://learn.microsoft.com/en-us/aspnet/core/fundamentals/configuration/options?view=aspnetcore-11.0#run-options-validation-when-the-app-starts-with-validateonstart
+// Position: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/configuration/options?view=aspnetcore-10.0
+
 builder.Services
     .AddOptions<BadConfiguration>()
     .BindConfiguration(BadConfiguration.Position)
@@ -25,6 +30,10 @@ builder.Services
     .BindConfiguration(DatabaseConfiguration.Position)
     .ValidateDataAnnotations()
     .ValidateOnStart();
+
+/*************************************/
+/*              build                */
+/*************************************/
 
 var app = builder.Build();
 
